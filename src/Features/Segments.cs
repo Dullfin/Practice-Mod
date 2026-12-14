@@ -40,10 +40,11 @@ namespace GTWPracticeMod
             return true;
         }
 
-        /// <summary>A rewind mid-attempt: the clock can't be trusted any more, so this attempt isn't timed.</summary>
-        public static void Interrupt()
+        /// <summary>A rewind or respawn mid-attempt: the clock can't be trusted any more, so this attempt isn't timed.</summary>
+        public static void Interrupt(string why = "Rewound")
         {
             if (Active == null || !Running && !_waiting) return;
+            _why = why;
             Running = _waiting = false;
             _repeatAt = -1f;
             _interrupted = true;
@@ -51,6 +52,7 @@ namespace GTWPracticeMod
         }
 
         private static bool _interrupted;
+        private static string _why = "Rewound";
 
         public static void Stop()
         {
@@ -80,6 +82,7 @@ namespace GTWPracticeMod
             var p = GameHooks.Player;
             if (n.Segment == null || p == null || p.Rigidbody == null || CheckpointStore.Library.Find(n.Id) != n) { Stop(); return; }
             if (Noclip.Active) { Stop(); Toast.Show("Segment practice stopped (noclip)"); return; }
+            if ((Running || _waiting) && Teleporter.RespawnPressed(p)) { Interrupt("Respawned"); return; }
 
             if (_repeatAt > 0f)
             {
@@ -193,7 +196,7 @@ namespace GTWPracticeMod
             Theme.Box(r, Theme.Hud, 8, result ? timeColour : (Color?)null);
             Theme.Write(new Rect(r.x, r.y + 6, W, 16), Active.Name, Theme.Dim, 12, TextAnchor.MiddleCenter);
             Theme.Write(new Rect(r.x, r.y + 22, W, 30), time, timeColour, 26, TextAnchor.MiddleCenter, true, true);
-            Theme.Write(new Rect(r.x, r.y + 52, W, 16), _waiting ? "Starts when you move" : _interrupted ? "Rewound: teleport to try again" : line, _waiting || _interrupted ? Theme.Muted : lineColour, 12, TextAnchor.MiddleCenter, lineColour != Theme.Muted);
+            Theme.Write(new Rect(r.x, r.y + 52, W, 16), _waiting ? "Starts when you move" : _interrupted ? _why + ": teleport to try again" : line, _waiting || _interrupted ? Theme.Muted : lineColour, 12, TextAnchor.MiddleCenter, lineColour != Theme.Muted);
             GUI.matrix = old;
         }
     }

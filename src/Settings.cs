@@ -185,6 +185,7 @@ namespace GTWPracticeMod
 
         // the menu window: top-left as a fraction of the screen (-1: centred), size multiplier, height in board units
         public bool PauseWithMenu;
+        public bool HideImportNote;               // the "brought over" note on the Settings tab
         /// <summary>"right" / "left": a full-height panel on that side; "float": a movable window.</summary>
         public string MenuDock = "right";
         /// <summary>The docked panel's width in board units.</summary>

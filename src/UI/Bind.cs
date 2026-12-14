@@ -30,7 +30,10 @@ namespace GTWPracticeMod.UI
 
         public bool Pressed()
         {
-            if (Empty || !Pad.Down(Trigger)) return false;
+            if (Empty) return false;
+            // a modifier on its own fires when it's let go with nothing else pressed, so Shift + X doesn't also do Shift's action
+            if (Keys.Count == 1 && IsModifierKey(Trigger)) return _modReleased != KeyCode.None && Same(Trigger, _modReleased);
+            if (!Pad.Down(Trigger)) return false;
             for (int i = 0; i < Keys.Count - 1; i++) if (!HeldEither(Keys[i])) return false;
             foreach (var m in Modifiers)
                 if (Pad.Held(m) && !Keys.Any(k => Same(k, m))) return false;
@@ -45,6 +48,24 @@ namespace GTWPracticeMod.UI
         }
 
         private static bool Same(KeyCode a, KeyCode b) => a == b || Twin(a) == b;
+
+        private static bool IsModifierKey(KeyCode k) => Twin(k) != KeyCode.None;
+        private static KeyCode _modDown, _modReleased;
+        private static bool _modClean;
+
+        /// <summary>Once a frame, before binds are read: which modifier, if any, was just let go on its own.</summary>
+        public static void Track()
+        {
+            _modReleased = KeyCode.None;
+            if (_modDown != KeyCode.None)
+            {
+                if (Input.GetKeyUp(_modDown)) { if (_modClean) _modReleased = _modDown; _modDown = KeyCode.None; }
+                else if (Input.anyKeyDown && !Input.GetKeyDown(_modDown)) _modClean = false; // used in a combo (or with a click)
+            }
+            if (_modDown == KeyCode.None)
+                foreach (var m in Modifiers)
+                    if (IsModifierKey(m) && Input.GetKeyDown(m)) { _modDown = m; _modClean = true; break; }
+        }
         private static bool HeldEither(KeyCode k) => Pad.Held(k) || (Twin(k) != KeyCode.None && Input.GetKey(Twin(k)));
         private static KeyCode Twin(KeyCode k) =>
             k == KeyCode.LeftControl ? KeyCode.RightControl : k == KeyCode.RightControl ? KeyCode.LeftControl :
@@ -78,8 +99,8 @@ namespace GTWPracticeMod.UI
     }
 
     /// <summary>
-    /// Listens for a new bind: hold any modifiers / Select, then press the key or button. Delete clears the bind.
-    /// A pad rebind takes any button, B included; Escape cancels it, and after 6 seconds it gives up.
+    /// Listens for a new bind: hold any modifiers / Select, then press the key or button (a modifier alone works too).
+    /// Delete leaves the slot unbound, Escape cancels, and after 6 seconds it gives up.
     /// </summary>
     internal static class Capture
     {
@@ -89,6 +110,7 @@ namespace GTWPracticeMod.UI
         public static float Until;
         private static int _startFrame;
         private static bool _selectAlone; // Select went down and nothing else was pressed with it yet
+        private static KeyCode _modAlone;  // the same for a keyboard modifier
 
         private static readonly KeyCode[] HoldOnly =
         {
@@ -102,6 +124,7 @@ namespace GTWPracticeMod.UI
             Until = Time.unscaledTime + 6f;
             _startFrame = Time.frameCount;
             _selectAlone = false;
+            _modAlone = KeyCode.None;
         }
 
         public static void Cancel() => Done = null;
@@ -110,8 +133,8 @@ namespace GTWPracticeMod.UI
         {
             if (!Active || Time.frameCount <= _startFrame + 1) return;
             if (Time.unscaledTime > Until) { Cancel(); return; }
-            // B (Circle) is a bind like any other button; a pad rebind ends by itself after 6 s, or with Esc
-            if (Pad && Input.GetKeyDown(KeyCode.Escape)) { Cancel(); return; }
+            // Esc cancels (B is a bind like any other button on a pad); Delete leaves the slot unbound
+            if (Input.GetKeyDown(KeyCode.Escape)) { Cancel(); return; }
             if (Input.GetKeyDown(KeyCode.Delete)) { Finish(new Bind()); return; } // clears a key or a pad bind
 
             if (Pad)
@@ -133,9 +156,14 @@ namespace GTWPracticeMod.UI
                 Finish(pb);
                 return;
             }
+            // a modifier on its own (Shift, Ctrl, Alt) is a bind too: it counts once it's let go with nothing pressed
+            foreach (var h in HoldOnly)
+                if (!Bind.IsPad(h) && Input.GetKeyDown(h) && _modAlone == KeyCode.None) _modAlone = h;
+            if (_modAlone != KeyCode.None && Input.GetKeyUp(_modAlone)) { Finish(Bind.Of(_modAlone)); return; }
             foreach (KeyCode k in AllKeys)
             {
                 if (!Input.GetKeyDown(k) || HoldOnly.Contains(k)) continue;
+                _modAlone = KeyCode.None;
                 if (Bind.IsPad(k)) continue;
                 var b = new Bind();
                 foreach (var h in HoldOnly) if (Input.GetKey(h) && !Bind.IsPad(h)) b.Keys.Add(h);
@@ -153,7 +181,7 @@ namespace GTWPracticeMod.UI
         }
 
         private static readonly KeyCode[] AllKeys = ((KeyCode[])Enum.GetValues(typeof(KeyCode)))
-            .Where(k => k != KeyCode.None && k != KeyCode.Escape && k != KeyCode.Delete && !(k >= KeyCode.Mouse0 && k <= KeyCode.Mouse6)).Distinct().ToArray();
+            .Where(k => k != KeyCode.None && k != KeyCode.Escape && k != KeyCode.Delete && k != KeyCode.Mouse0 && k != KeyCode.Mouse1).Distinct().ToArray(); // the game uses both clicks
     }
 
 }

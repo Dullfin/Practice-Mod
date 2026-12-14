@@ -13,9 +13,9 @@ namespace GTWPracticeMod
 
         public static void Toggle()
         {
-            if (!On && Time.timeScale <= 0f) return; // paused: nothing to slow down
+            // while paused (the menu's own pause included) it switches on now and takes effect when the game runs again
             On = !On;
-            if (On) _normal = Time.timeScale;
+            if (On) _normal = Time.timeScale > 0f ? Time.timeScale : 1f;
             else if (Time.timeScale > 0f) Time.timeScale = _normal;
             Toast.Show(On ? $"Slow motion {Store.Settings.SlowMotionScale:0.##}x" : "Normal speed");
         }

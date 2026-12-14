@@ -58,6 +58,7 @@ namespace GTWPracticeMod
                 bool wasCapturing = Capture.Active; // the key that ends a rebind mustn't also do its usual job
                 Ui.UpdateInput(Menu.Open || OldMod.Show);
                 Capture.Update();
+                Bind.Track();
                 if (!wasCapturing && !Capture.Active && !OldMod.Show)
                 {
                     Menu.UpdateKeys();
@@ -74,7 +75,7 @@ namespace GTWPracticeMod
                 var p = GameHooks.Player;
                 if (!ReferenceEquals(p, _player))
                 {
-                    if (_player is object) { Teleporter.Reset(); Noclip.Reset(); Ghost.PlayerChanged(); }
+                    if (_player is object) { Teleporter.Reset(); Noclip.Reset(); Ghost.PlayerChanged(); Segments.Stop(); }
                     _player = p;
                     if (p != null && !_imported && Migration.Report.Count > 0) { _imported = true; Toast.Show("Imported your Practice Mod checkpoints and binds"); }
                 }
@@ -157,6 +158,7 @@ namespace GTWPracticeMod
                 var old = GUI.skin;
                 GUI.skin = Theme.Skin;
                 GUI.depth = -110; // above GTW Speedrun Tools' overlays (-100)
+                Watermark();
                 if (GameHooks.Player != null && !Pause.GameMenuShown) { Segments.DrawZone(); Ghost.Draw(); Trail.Draw(); LinePrediction.Draw(); Rewind.Draw(); ClimbHelper.Draw(); Segments.DrawTimer(); }
                 if (Store.Settings.WatchHud && !OldMod.Show && !Pause.GameMenuShown) Watch.DrawHud();
                 if (OldMod.Show) OldMod.Draw();
@@ -165,6 +167,25 @@ namespace GTWPracticeMod
                 GUI.skin = old;
             }
             catch (Exception e) { Plugin.Log.LogError(e); }
+        }
+
+        private static GUIStyle _mark, _markShadow;
+
+        /// <summary>
+        /// "Practice Mod" in the bottom-right corner at all times, as the original mod did, so a screenshot or
+        /// recording shows the mod was running.
+        /// </summary>
+        private static void Watermark()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (_mark == null || _mark.font != Theme.Sans)
+            {
+                _mark = new GUIStyle { font = Theme.Sans, fontSize = 14, alignment = TextAnchor.LowerRight, normal = { textColor = new Color(1f, 1f, 1f, 0.85f) } };
+                _markShadow = new GUIStyle(_mark) { normal = { textColor = new Color(0f, 0f, 0f, 0.6f) } };
+            }
+            var r = new Rect(Screen.width - 220, Screen.height - 30, 200, 22);
+            GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), "Practice Mod", _markShadow);
+            GUI.Label(r, "Practice Mod", _mark);
         }
 
         private void OnApplicationQuit()

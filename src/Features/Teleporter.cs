@@ -255,7 +255,7 @@ namespace GTWPracticeMod
             p.PlayerVirtualCameraController.SetCameraRotation(new Vector2(Mathf.DeltaAngle(0f, e.x), e.y));
         }
 
-        private static bool RespawnPressed(PlayerController p)
+        public static bool RespawnPressed(PlayerController p)
         {
             var c = p?.InputControls;
             return c != null && (c.GetButtonDown(GTWUserActions.RESPAWNACTIVECHECKPOINT) || c.GetButtonDown(GTWUserActions.RESPAWNSTARTINGCHECKPOINT));

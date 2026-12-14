@@ -1560,48 +1560,92 @@ namespace GTWPracticeMod
 
         private static string _capturing;
 
+        private static string _hintFor; // the action whose bind is being set, as of this frame's layout
+        private static GUIStyle _bindBtn, _bindListen, _bindName, _bindHead;
+
+        private static readonly (string title, string[] ids)[] BindGroups =
+        {
+            ("MENU AND CHECKPOINTS", new[] { Actions.Menu, Actions.SetCheckpoint, Actions.Teleport, Actions.SegmentEnd, Actions.Rewind }),
+            ("NOCLIP AND SPEED", new[] { Actions.Noclip, Actions.NoclipUp, Actions.NoclipDown, Actions.NoclipFast, Actions.SlowMotion, Actions.Physics }),
+            ("ON SCREEN", new[] { Actions.ClimbHelper, Actions.LinePrediction, Actions.Trail, Actions.Watch }),
+        };
+
         private static void BindsTab()
         {
             var s = Store.Settings;
-            bool narrow = Narrow;
-            float act = narrow ? 0f : 235f;
-            float col = (CW - 28 - act - (narrow ? 20 : 30)) / 3f;
-            GUILayout.BeginHorizontal();
-            GUILayout.Space(Theme.RowTight.padding.left);
-            if (!narrow) { GUILayout.Label("ACTION", Theme.Caps, GUILayout.Width(act)); GUILayout.Space(10); }
-            GUILayout.Label("KEY", Theme.Caps, GUILayout.Width(col)); GUILayout.Space(10);
-            GUILayout.Label("SECOND KEY", Theme.Caps, GUILayout.Width(col)); GUILayout.Space(10);
-            GUILayout.Label("CONTROLLER", Theme.Caps, GUILayout.Width(col));
-            GUILayout.EndHorizontal();
-            GUILayout.Space(4);
+            if (_bindBtn == null || _bindBtn.font != _mini.font)
+            {
+                _bindBtn = new GUIStyle(_mini) { fixedHeight = 26, fontSize = 12 };
+                _bindListen = new GUIStyle(_miniListen) { fixedHeight = 26, fontSize = 12 };
+                _bindName = new GUIStyle(_rowLabelSmall) { fixedHeight = 26, fontSize = 13 };
+                _bindHead = new GUIStyle(Theme.Caps) { wordWrap = false, clipping = TextClipping.Clip };
+            }
+            // the hint row appears under the action being bound; decided once per frame so every event has the same controls
+            if (Event.current.type == EventType.Layout) _hintFor = Capture.Active && _capturing != null ? _capturing.Substring(0, _capturing.IndexOf(':')) : null;
+
+            float inner = CW - Theme.RowTight.padding.left - Theme.RowTight.padding.right;
+            bool narrow = inner < 520f;
+            float nameW = narrow ? 0f : Mathf.Min(190f, inner * 0.34f);
+            const float Gap = 6f;
+            float col = Mathf.Floor((inner - nameW - (narrow ? 0f : Gap) - Gap * 2) / 3f);
 
             // binds used by more than one action
             var all = Actions.All.SelectMany(a => s.Bind(a).All().Where(b => !b.Empty).Select(b => (a, b.ToString()))).ToList();
             var twice = new HashSet<string>(all.GroupBy(x => x.Item2).Where(g => g.Select(x => x.a).Distinct().Count() > 1).Select(g => g.Key));
 
-            foreach (var id in Actions.All)
+            var groups = BindGroups.ToList();
+            var rest = Actions.All.Where(a => !BindGroups.Any(g => g.ids.Contains(a))).ToArray();
+            if (rest.Length > 0) groups.Add(("OTHER", rest));
+
+            for (int gi = 0; gi < groups.Count; gi++)
             {
-                var ab = s.Bind(id);
+                var (title, ids) = groups[gi];
+                if (gi > 0) GUILayout.Space(8);
                 GUILayout.BeginVertical(Theme.RowTight);
-                if (narrow) { GUILayout.Label(Actions.Name(id), _line); GUILayout.Space(4); }
-                GUILayout.BeginHorizontal();
-                if (!narrow) { GUILayout.Label(Actions.Name(id), _rowLabel, GUILayout.Width(act)); GUILayout.Space(10); }
-                BindButton(id + ":k", ab.Key, false, b => ab.Key = b, col, twice);
-                GUILayout.Space(10);
-                BindButton(id + ":a", ab.AltKey, false, b => ab.AltKey = b, col, twice);
-                GUILayout.Space(10);
-                BindButton(id + ":p", ab.Pad, true, b => ab.Pad = b, col, twice);
+                // the group's title, with the column names beside the first one
+                GUILayout.BeginHorizontal(GUILayout.Height(20));
+                if (narrow) GUILayout.Label(title, _bindHead);
+                else
+                {
+                    GUILayout.Label(title, _bindHead, GUILayout.Width(nameW));
+                    GUILayout.Space(Gap);
+                    if (gi == 0)
+                    {
+                        GUILayout.Label("KEY", _bindHead, GUILayout.Width(col)); GUILayout.Space(Gap);
+                        GUILayout.Label("SECOND KEY", _bindHead, GUILayout.Width(col)); GUILayout.Space(Gap);
+                        GUILayout.Label("CONTROLLER", _bindHead, GUILayout.Width(col));
+                    }
+                }
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
+                GUILayout.Space(2);
+
+                foreach (var id in ids)
+                {
+                    var ab = s.Bind(id);
+                    if (narrow) GUILayout.Label(Actions.Name(id), _bindName, GUILayout.Width(inner));
+                    GUILayout.BeginHorizontal(GUILayout.Height(28));
+                    if (!narrow) { GUILayout.Label(Actions.Name(id), _bindName, GUILayout.Width(nameW)); GUILayout.Space(Gap); }
+                    BindButton(id + ":k", ab.Key, false, b => ab.Key = b, col, twice);
+                    GUILayout.Space(Gap);
+                    BindButton(id + ":a", ab.AltKey, false, b => ab.AltKey = b, col, twice);
+                    GUILayout.Space(Gap);
+                    BindButton(id + ":p", ab.Pad, true, b => ab.Pad = b, col, twice);
+                    GUILayout.FlexibleSpace();
+                    GUILayout.EndHorizontal();
+                    if (_hintFor == id)
+                        Theme.Para(Capture.Pad ? "Press a button. Delete leaves it unbound, Esc cancels."
+                            : "Press a key (Shift, Ctrl or Alt alone work too). Delete leaves it unbound, Esc cancels.", Theme.Small, inner);
+                    GUILayout.Space(2);
+                }
                 GUILayout.EndVertical();
-                GUILayout.Space(4);
             }
-            GUILayout.Space(8);
-            if (twice.Count > 0) Theme.Para("⚠ marks a bind that more than one action uses: pressing it does both.", Theme.Small, CW);
-            GUILayout.Space(8);
+
+            GUILayout.Space(10);
+            if (twice.Count > 0) { Theme.Para("⚠ marks a bind that more than one action uses: pressing it does both.", Theme.Small, CW); GUILayout.Space(6); }
             bool sure = _confirm == "resetbinds";
             GUILayout.BeginHorizontal();
-            Btn(sure ? "Really reset every bind?" : "Reset all binds to defaults", sure ? Theme.Clashing : Theme.Outline, () =>
+            Btn(sure ? "Really reset every bind?" : "Reset all binds to defaults", sure ? Theme.Clashing : _miniOutline, () =>
             {
                 if (!sure) { _confirm = "resetbinds"; return; }
                 _confirm = null;
@@ -1610,7 +1654,7 @@ namespace GTWPracticeMod
                 Store.Mark();
                 Toast.Show("Binds reset");
             });
-            if (sure) { GUILayout.Space(8); Btn("Keep them", Theme.BtnSmall, () => _confirm = null); }
+            if (sure) { GUILayout.Space(8); Btn("Keep them", _mini, () => _confirm = null); }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }
@@ -1620,7 +1664,7 @@ namespace GTWPracticeMod
             bool listening = _capturing == slot && Capture.Active;
             string text = listening ? (pad ? "Press a button…" : "Press a key…") : current.Empty ? "—" : current.ToString();
             if (!listening && !current.Empty && twice.Contains(current.ToString())) text = "⚠ " + text;
-            Ui.Button(text, listening ? _miniListen : _mini, () =>
+            Ui.Button(text, listening ? _bindListen : _bindBtn, () =>
             {
                 if (listening) { Capture.Cancel(); _capturing = null; return; }
                 _capturing = slot;
@@ -1630,16 +1674,24 @@ namespace GTWPracticeMod
 
         // ---------- Settings ----------
 
+        private static float _zoomDraft = float.NaN;
+
         private static void SettingsTab()
         {
             var s = Store.Settings;
-            string where = !Docked ? "floating" : s.MenuDock == "left" ? "docked left" : "docked right";
-            if (BeginGroup("window", "Menu window", char.ToUpper(where[0]) + where.Substring(1)))
+            // a size being dragged applies when the mouse is let go: resizing under the cursor moves the slider away from it
+            if (!float.IsNaN(_zoomDraft) && !Input.GetMouseButton(0))
             {
-                Theme.Para(Docked
-                    ? "Docked to the side of the screen. Drag its inner edge to make it wider or narrower."
-                    : "A window you can move: drag the title bar to move it and the corner to resize it; double-click the title bar to put it back.", Theme.Desc, CW - 28);
-                GUILayout.Space(8);
+                float z = _zoomDraft;
+                Later(() => { _zoomDraft = float.NaN; Zoom = z; Store.Mark(); });
+            }
+            if (BeginGroup("window", "Menu window"))
+            {
+                if (!Docked)
+                {
+                    Theme.Para("Drag the title bar to move it and the corner to resize it; double-click the title bar to put it back.", Theme.Desc, CW - 28);
+                    GUILayout.Space(8);
+                }
                 Segmented(new[] { "right", "left", "float" }, new[] { "Docked right", "Docked left", "Floating" }, Docked ? s.MenuDock : "float", v =>
                 {
                     s.MenuDock = v;
@@ -1648,8 +1700,9 @@ namespace GTWPracticeMod
                     Store.Mark();
                 });
                 GUILayout.Space(10);
-                RangeRow("zoom", "Size", Zoom, LowZoom, Mathf.Max(LowZoom + 0.1f, Mathf.Min(1.6f, MaxZoom)), "0.00",
-                    v => { Zoom = v; Store.Mark(); }, () => { Zoom = Docked ? DockDefaultZoom : 1f; Store.Mark(); _edits.Remove("zoom"); }, Docked ? DockDefaultZoom : 1f);
+                RangeRow("zoom", "Text size", float.IsNaN(_zoomDraft) ? Zoom : _zoomDraft, LowZoom, Mathf.Max(LowZoom + 0.1f, Mathf.Min(1.6f, MaxZoom)), "0.00",
+                    v => { if (Input.GetMouseButton(0)) _zoomDraft = v; else { Zoom = v; Store.Mark(); } },
+                    () => { _zoomDraft = float.NaN; Zoom = Docked ? DockDefaultZoom : 1f; Store.Mark(); _edits.Remove("zoom"); }, Docked ? DockDefaultZoom : 1f);
                 EndGroup();
             }
             SwitchRow("Pause the game while the menu is open", null, s.PauseWithMenu, v => { s.PauseWithMenu = v; Store.Mark(); });
@@ -1668,13 +1721,6 @@ namespace GTWPracticeMod
                 }
                 EndGroup();
             }
-            if (BeginGroup("look", "Look", LookSync.FromSpeedrunTools ? "From Speedrun Tools" : "Game"))
-            {
-                Theme.Para(LookSync.FromSpeedrunTools
-                    ? "Matching GTW Speedrun Tools: change the look and colours in its Theme tab."
-                    : "The game's own look. With GTW Speedrun Tools installed, this menu matches the look you pick there.", Theme.Desc, CW - 28);
-                EndGroup();
-            }
             if (BeginGroup("files", "Files"))
             {
                 Theme.Para("Checkpoints: " + CheckpointStore.FilePath, Theme.Small, CW - 28);
@@ -1687,11 +1733,16 @@ namespace GTWPracticeMod
                 EndGroup();
             }
 
-            if (Migration.Report.Count > 0)
+            if (Migration.Report.Count > 0 && !s.HideImportNote)
             {
                 Section("BROUGHT OVER FROM THE ORIGINAL PRACTICE MOD");
                 GUILayout.BeginVertical(Theme.OkBox);
                 foreach (var line in Migration.Report) Theme.Para(line, Theme.Small, CW - 28);
+                GUILayout.Space(6);
+                GUILayout.BeginHorizontal();
+                Btn("Hide", _mini, () => { s.HideImportNote = true; Store.Mark(); });
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
                 GUILayout.EndVertical();
             }
         }

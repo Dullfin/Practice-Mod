@@ -145,10 +145,16 @@ namespace GTWPracticeMod
                 int count = r.ReadInt32(), moving = r.ReadInt32();
                 if (p.Bones < 0 || p.Bones > 2000 || count < 0 || count > 200000 || moving < 0 || moving > p.Bones) return null;
                 p.PosIdx = new int[moving];
-                for (int i = 0; i < moving; i++) p.PosIdx[i] = r.ReadInt32();
+                for (int i = 0; i < moving; i++)
+                {
+                    p.PosIdx[i] = r.ReadInt32();
+                    if (p.PosIdx[i] < 0 || p.PosIdx[i] >= p.Bones) return null; // a damaged or edited file: no body
+                }
                 for (int i = 0; i < count; i++)
                 {
-                    p.T.Add(r.ReadSingle());
+                    float t = r.ReadSingle();
+                    if (float.IsNaN(t) || float.IsInfinity(t) || (p.T.Count > 0 && t < p.T[p.T.Count - 1])) return null;
+                    p.T.Add(t);
                     p.RootP.Add(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
                     p.RootR.Add(new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
                     for (int k = 0; k < p.Bones * 4; k++) p.Rot.Add(r.ReadInt16());
