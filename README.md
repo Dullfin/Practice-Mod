@@ -2,7 +2,7 @@
 
 A practice mod for **Get To Work** (BepInEx 5): checkpoints in folders, timed segment practice with a ghost of your best, rewind, noclip, slow motion, physics changes, flight and trail lines, live game values and a climbing metronome, in the same menu style as GTW Speedrun Tools.
 
-Version 4.0.0 is a ground-up rewrite of the original Practice Mod (3.x). Your checkpoints, binds and settings from it carry over.
+Version 4 is a ground-up rewrite of the original Practice Mod (3.x). Your checkpoints, binds and settings from it carry over.
 
 ## Credits
 
