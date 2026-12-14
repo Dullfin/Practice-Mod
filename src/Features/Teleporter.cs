@@ -153,7 +153,7 @@ namespace GTWPracticeMod
             // holding a direction across the teleport isn't fresh input; pressing a new one is
             bool fresh = (mask & ~_holdMask) != 0;
             _holdMask = mask;
-            if (AnyButtonDown() || fresh) Release();
+            if (fresh || GrabPressed(p)) Release();
         }
 
         private static void Release()
@@ -255,25 +255,26 @@ namespace GTWPracticeMod
             p.PlayerVirtualCameraController.SetCameraRotation(new Vector2(Mathf.DeltaAngle(0f, e.x), e.y));
         }
 
+        /// <summary>
+        /// Whether the game respawns the player this frame. The respawn buttons are mapped even where respawning is
+        /// switched off (a pad's X and Y), so a press only counts when the game's matching ability is on.
+        /// </summary>
         public static bool RespawnPressed(PlayerController p)
         {
             var c = p?.InputControls;
-            return c != null && (c.GetButtonDown(GTWUserActions.RESPAWNACTIVECHECKPOINT) || c.GetButtonDown(GTWUserActions.RESPAWNSTARTINGCHECKPOINT));
+            if (c == null || p.CheckpointManager == null) return false;
+            if (p.restartAbilityAvailable && (c.GetButtonDown(GTWUserActions.RESPAWNACTIVECHECKPOINT) || c.GetButtonDown(GTWUserActions.RESTART))) return true;
+            return p.restartStartingCheckpointAbilityAvailable && c.GetButtonDown(GTWUserActions.RESPAWNSTARTINGCHECKPOINT);
         }
 
-        private static bool AnyButtonDown()
+        /// <summary>Only moving or grabbing ends the hold: other buttons (a pad's face buttons, the d-pad) don't.</summary>
+        private static bool GrabPressed(PlayerController p)
         {
-            if (Input.anyKeyDown) return true;
-            try
-            {
-                if (!Rewired.ReInput.isReady) return false;
-                foreach (var j in Rewired.ReInput.controllers.Joysticks) if (j.GetAnyButtonDown()) return true;
-            }
-            catch { }
-            return false;
+            var c = p?.InputControls;
+            return c != null && c.GetButtonDown(GTWUserActions.GRAB);
         }
 
-        /// <summary>Which stick directions and noclip keys are held, one bit each.</summary>
+        /// <summary>Which movement stick directions and noclip keys are held, one bit each.</summary>
         private static int ReleaseMask(PlayerController p)
         {
             var c = p?.InputControls;
@@ -287,8 +288,7 @@ namespace GTWPracticeMod
             }
             Axis(Controls.MovementAxis.MoveHorizontal, 0);
             Axis(Controls.MovementAxis.MoveVertical, 2);
-            Axis(Controls.MovementAxis.SecondaryHorizontal, 4);
-            Axis(Controls.MovementAxis.SecondaryVertical, 6);
+            // the camera stick isn't here: looking around during the freeze shouldn't end it (or start a segment's clock)
             int bit = 8;
             foreach (var id in new[] { Actions.NoclipUp, Actions.NoclipDown, Actions.NoclipFast })
             {

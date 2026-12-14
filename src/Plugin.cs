@@ -13,7 +13,7 @@ namespace GTWPracticeMod
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.Dullfin.PracticeMod";
-        public const string Version = "4.0.1";
+        public const string Version = "4.0.2";
 
         internal static ManualLogSource Log;
 

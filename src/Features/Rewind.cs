@@ -9,7 +9,7 @@ namespace GTWPracticeMod
     /// <summary>
     /// Rewind: the last few seconds of the player's movement are kept, one entry per physics step. Tap the Rewind key
     /// to jump back a couple of seconds; hold it and a marker runs back along your path, and letting go puts you
-    /// there, moving and spinning the way you were then (frozen until you press something, if that's on).
+    /// there, moving and spinning the way you were then (frozen until you move or grab, if that's on).
     /// </summary>
     internal static class Rewind
     {

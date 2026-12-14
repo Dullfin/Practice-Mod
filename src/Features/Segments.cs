@@ -22,6 +22,7 @@ namespace GTWPracticeMod
         private static float _resultUntil = -1f;
         private static float _resultTime, _resultBefore; // the finish just made, and the best before it
         private static bool _resultBest;
+        private static int _armFrame = -1;     // the teleport's own key may also be the game's respawn key (R): not a respawn
 
         public static bool ShowingResult => Time.unscaledTime < _resultUntil;
 
@@ -37,6 +38,7 @@ namespace GTWPracticeMod
             Elapsed = 0f;
             _waiting = true;
             _repeatAt = -1f;
+            _armFrame = Time.frameCount;
             return true;
         }
 
@@ -82,7 +84,7 @@ namespace GTWPracticeMod
             var p = GameHooks.Player;
             if (n.Segment == null || p == null || p.Rigidbody == null || CheckpointStore.Library.Find(n.Id) != n) { Stop(); return; }
             if (Noclip.Active) { Stop(); Toast.Show("Segment practice stopped (noclip)"); return; }
-            if ((Running || _waiting) && Teleporter.RespawnPressed(p)) { Interrupt("Respawned"); return; }
+            if ((Running || _waiting) && Time.frameCount != _armFrame && Teleporter.RespawnPressed(p)) { Interrupt("Respawned"); return; }
 
             if (_repeatAt > 0f)
             {

@@ -1127,7 +1127,7 @@ namespace GTWPracticeMod
             else Section(n == Lib.Root ? "EVERY CHECKPOINT" : "CHECKPOINTS IN THIS FOLDER");
 
             CheckpointStore.Inherited(n, out bool freeze, out bool snap);
-            ToggleRow("Freeze after teleport", "Hold still where you land until you press something", n.Freeze, freeze, t => { n.Freeze = t; CheckpointStore.Save(); });
+            ToggleRow("Freeze after teleport", "Hold still where you land until you move or grab", n.Freeze, freeze, t => { n.Freeze = t; CheckpointStore.Save(); });
             ToggleRow("Restore camera view", "Turn the camera to the saved view", n.SnapCamera, snap, t => { n.SnapCamera = t; CheckpointStore.Save(); });
             if (!n.IsFolder) { SegmentEditor(n); GUILayout.Space(8); }
 
