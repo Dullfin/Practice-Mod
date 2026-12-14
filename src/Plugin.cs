@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace GTWPracticeMod
 {
-    [BepInPlugin(Guid, "GTW Practice Mod", Version)]
+    [BepInPlugin(Guid, "Practice Mod", Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.Dullfin.PracticeMod";
@@ -38,7 +38,7 @@ namespace GTWPracticeMod
             try { harmony.PatchAll(typeof(Plugin).Assembly); }
             catch (Exception e) { Log.LogError("Patching failed (some features won't work): " + e); }
 
-            Log.LogInfo($"GTW Practice Mod {Version} loaded: {CheckpointStore.Library.AllCheckpoints.Count()} checkpoints. " +
+            Log.LogInfo($"Practice Mod {Version} loaded: {CheckpointStore.Library.AllCheckpoints.Count()} checkpoints. " +
                         $"{Store.Settings.Bind(Actions.Menu).Key} opens the menu.");
         }
     }

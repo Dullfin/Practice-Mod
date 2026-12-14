@@ -1,4 +1,4 @@
-# GTW Practice Mod
+# Practice Mod
 
 A practice mod for **Get To Work** (BepInEx 5): checkpoints in folders, timed segment practice with a ghost of your best, rewind, noclip, slow motion, physics changes, flight and trail lines, live game values and a climbing metronome, in the same menu style as GTW Speedrun Tools.
 
@@ -20,6 +20,7 @@ Released under the GPL-3.0, like the original.
   - Freeze after teleport and camera restore can be set per folder or per checkpoint.
   - Teleports restore the saved spin straight away.
   - Drag checkpoints by their name to reorder them, or drop them on a folder (or a folder in the path) to move them.
+  - Export a checkpoint or a folder (with its segment times and ghosts) to a `.practice` file, and import other people's files from the Share panel.
 - **Segment practice:** give a checkpoint an end zone. Teleporting to it times an attempt in game time until you reach the end, then sends you back for the next go.
   - Best, last, average and finish rate per checkpoint.
   - A see-through ghost of your best attempt runs next to you, and the timer shows how far ahead or behind you are.
@@ -59,6 +60,7 @@ Everything is in `BepInEx/config/GTWPracticeMod/`:
 - `settings.json` holds settings and binds.
 - `checkpoints.json` holds checkpoints and segment times. The previous save is kept as `checkpoints.json.bak`.
 - `ghosts/` holds the ghost of each segment's best attempt.
+- `exports/` holds exported `.practice` files, and is where files to import go.
 
 A checkpoints file that can't be read is never overwritten. The Checkpoints tab offers the backup, a retry, or starting over.
 

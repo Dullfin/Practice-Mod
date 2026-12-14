@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <AssemblyName>GTWPracticeMod</AssemblyName>
+    <AssemblyName>Practice Mod</AssemblyName>
     <RootNamespace>GTWPracticeMod</RootNamespace>
     <Product>GTW Practice Mod</Product>
     <Version>4.0.0</Version>

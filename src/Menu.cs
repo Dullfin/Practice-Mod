@@ -725,8 +725,11 @@ namespace GTWPracticeMod
                 Ui.ForgetContent();
             });
             if (folder != Lib.Root) { GUILayout.Space(6); Btn("Rename / edit", _mini, () => { _edit = folder; Ui.ForgetContent(); }); }
+            GUILayout.Space(6);
+            Btn(_sharing ? "Close" : "Share", _sharing ? _miniOn : _miniOutline, () => { _sharing = !_sharing; _shareFiles = null; });
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+            if (_sharing) SharePanel(folder);
             if (CheckpointStore.Unsaved) GUILayout.Label("Not saved to disk", Theme.Hint);
             GUILayout.Space(8);
 
@@ -877,6 +880,75 @@ namespace GTWPracticeMod
             var g = new Rect(e.mousePosition.x + 12, e.mousePosition.y - 14, size.x + 20, 28);
             Theme.Box(g, Theme.Panel, 6, accent);
             Theme.Write(g, name, Theme.Text, 13, TextAnchor.MiddleCenter, true);
+        }
+
+        // ---------- import / export ----------
+
+        private static bool _sharing;
+        private static List<System.IO.FileInfo> _shareFiles;
+        private static float _shareFilesAt;
+
+        private static void ExportNode(Node n)
+        {
+            var file = Sharing.Export(n, out var err);
+            if (file == null) { Toast.Error(err); return; }
+            _shareFiles = null;
+            Toast.Show("Exported to exports/" + file);
+        }
+
+        private static void OpenExports()
+        {
+            try { System.IO.Directory.CreateDirectory(Sharing.Folder); Application.OpenURL("file:///" + Sharing.Folder.Replace('\\', '/')); }
+            catch (Exception e) { Toast.Error("Couldn't open the folder: " + e.Message); }
+        }
+
+        /// <summary>Export this folder, and the files in exports/ to import into it.</summary>
+        private static void SharePanel(Node folder)
+        {
+            if (Event.current.type == EventType.Layout && (_shareFiles == null || Time.unscaledTime > _shareFilesAt))
+            {
+                _shareFiles = Sharing.Files();
+                _shareFilesAt = Time.unscaledTime + 2f; // picks up files dropped into the folder
+            }
+            GUILayout.Space(6);
+            GUILayout.BeginVertical(Theme.RowTight, GUILayout.Width(CW));
+            GUILayout.BeginHorizontal();
+            Btn(folder == Lib.Root ? "Export everything" : "Export this folder", _mini, () => ExportNode(folder));
+            GUILayout.Space(6);
+            Btn("Open exports folder", _miniOutline, OpenExports);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            var selected = CheckpointStore.Selected;
+            if (selected != null && !selected.IsFolder)
+            {
+                GUILayout.Space(6);
+                GUILayout.BeginHorizontal();
+                Btn("Export checkpoint", _mini, () => ExportNode(selected));
+                GUILayout.Space(8);
+                Middle(() => GUILayout.Label(selected.Name, _rowLabelSmall, GUILayout.Width(Mathf.Max(40f, CW - 28 - 140 - 8))), 30);
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Space(8);
+            // wrapped to the panel: one long line here widened the whole tab and pushed buttons off the edge
+            Theme.Para(_shareFiles.Count == 0 ? "Nothing to import yet: put .practice files in the exports folder." : "Import into " + (folder == Lib.Root ? "All" : folder.Name) + ":", _line, CW - 28);
+            const float ImportW = 64f;
+            float nameW = CW - 28 - ImportW - 6;
+            foreach (var f in _shareFiles)
+            {
+                var path = f.FullName;
+                GUILayout.BeginHorizontal(GUILayout.Height(32));
+                Middle(() => GUILayout.Label(System.IO.Path.GetFileNameWithoutExtension(f.Name), _rowLabelSmall, GUILayout.Width(nameW)), 32);
+                GUILayout.FlexibleSpace();
+                Middle(() => Btn("Import", _miniOn, () =>
+                {
+                    var done = Sharing.Import(path, folder, out var err);
+                    if (done == null) Toast.Error(err);
+                    else Toast.Show("Imported " + done);
+                }, GUILayout.Width(ImportW)), 32);
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndVertical();
         }
 
         /// <summary>The global teleport settings: freeze on the card, the rest under Options.</summary>
@@ -1067,6 +1139,8 @@ namespace GTWPracticeMod
             Btn("↑ Up", _mini, () => { if (Lib.Shift(n, -1)) CheckpointStore.Save(); });
             GUILayout.Space(8);
             Btn("↓ Down", _mini, () => { if (Lib.Shift(n, 1)) CheckpointStore.Save(); });
+            GUILayout.Space(8);
+            Btn("Export", _mini, () => ExportNode(n));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.Space(8);

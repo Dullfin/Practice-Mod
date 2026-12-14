@@ -152,6 +152,36 @@ namespace GTWPracticeMod
         /// <summary>The player changed (a new level): the copy belongs to the old model.</summary>
         public static void PlayerChanged() => GhostBody.Destroy();
 
+        /// <summary>A checkpoint's ghost files as they are on disk (for exporting); nulls when there's none.</summary>
+        public static void ReadFiles(string id, out string run, out byte[] pose)
+        {
+            run = null;
+            pose = null;
+            try
+            {
+                if (File.Exists(FileFor(id))) run = File.ReadAllText(FileFor(id));
+                if (run != null && File.Exists(PoseFor(id))) pose = File.ReadAllBytes(PoseFor(id));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't read the ghost for {id}: {e.Message}"); }
+        }
+
+        /// <summary>Gives checkpoint <paramref name="id"/> an imported ghost. False when the ghost doesn't read back.</summary>
+        public static bool WriteFiles(string id, string run, byte[] pose)
+        {
+            try
+            {
+                var r = JsonConvert.DeserializeObject<Run>(run);
+                if (r?.T == null || r.P == null || r.P.Count != r.T.Count * 3 || r.Count < 2) return false;
+                Directory.CreateDirectory(Folder);
+                SafeFile.Write(FileFor(id), run);
+                if (pose != null && pose.Length > 0) File.WriteAllBytes(PoseFor(id), pose);
+                Loaded.Remove(id);
+                Poses.Remove(id);
+                return true;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't save an imported ghost: {e.Message}"); return false; }
+        }
+
         public static void Delete(Node n)
         {
             if (n == null) return;
