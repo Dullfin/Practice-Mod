@@ -138,8 +138,25 @@ namespace GTWPracticeMod
             {
                 if (a.updateMode != AnimatorUpdateMode.Fixed || a.runtimeAnimatorController == null) continue;
                 if (a.GetComponentInParent<PlayerController>(true) != null) continue;
+                if (SeveralLoops(a)) continue;
                 yield return a;
             }
+        }
+
+        /// <summary>
+        /// Whether it has more than one looping animation, like the college wall (down, rising, up, resetting). Those
+        /// aren't pendulums: a place in the loop doesn't say which loop, so they're left to the game.
+        /// </summary>
+        private static bool SeveralLoops(Animator a)
+        {
+            AnimationClip first = null;
+            foreach (var clip in a.runtimeAnimatorController.animationClips)
+            {
+                if (clip == null || !clip.isLooping || clip == first) continue;
+                if (first != null) return true;
+                first = clip;
+            }
+            return false;
         }
 
         private static bool Swinging(Animator a, out AnimatorStateInfo info)
@@ -154,20 +171,28 @@ namespace GTWPracticeMod
         /// Runs the level event that reveals this pendulum, along with whatever else it reveals or hides. Only the event
         /// runs, not its trigger, so nothing is written to the player's save and the trigger still works when reached.
         /// </summary>
-        private static void Show(Transform pendulum) => RevealEvent(pendulum, shown: false)?.TriggerEvent();
+        private static void Show(Transform pendulum) => RevealEvent(pendulum, shown: false, out _)?.TriggerEvent();
 
         /// <summary>
         /// Undoes the level event that revealed this pendulum (and the rest of its group, and the scenery it swapped),
-        /// the way the event itself does when the level loads, and lets its one-time trigger fire again. The game's
+        /// the way the event itself does when the level loads, and lets its one-time trigger fire again. A group can have
+        /// several events, each with its own trigger: all that have fired are undone, so any of them works. The game's
         /// record of the trigger in the player's save is left alone. False when no event reveals this pendulum.
         /// </summary>
         private static bool Hide(Transform pendulum)
         {
-            var e = RevealEvent(pendulum, shown: true);
-            if (e == null || SetActivation == null || EventTrigger == null || EventTriggered == null) return false;
-            SetActivation.Invoke(e, new object[] { false });
-            EventTriggered.SetValue(e, false);
-            if (EventTrigger.GetValue(e) is LevelEventTrigger t && t != null) t.wasTriggered = false;
+            var found = RevealEvent(pendulum, shown: true, out var group);
+            if (found == null || SetActivation == null || EventTrigger == null || EventTriggered == null) return false;
+            foreach (var e in Object.FindObjectsByType<ActivateGameObjectEvent>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (!(Reveals.GetValue(e) is List<GameObject> list) || !list.Contains(group)) continue;
+                var t = EventTrigger.GetValue(e) as LevelEventTrigger;
+                bool fired = (bool)EventTriggered.GetValue(e) || (t != null && t.wasTriggered);
+                if (e != found && !fired) continue;
+                SetActivation.Invoke(e, new object[] { false });
+                EventTriggered.SetValue(e, false);
+                if (t != null) t.wasTriggered = false;
+            }
             return true;
         }
 
@@ -176,15 +201,16 @@ namespace GTWPracticeMod
         private static readonly FieldInfo EventTrigger = AccessTools.Field(typeof(LevelEvent), "_levelEventTrigger");
         private static readonly FieldInfo EventTriggered = AccessTools.Field(typeof(LevelEvent), "_wasTriggered");
 
-        /// <summary>The level event that reveals this pendulum's group, if the group is currently shown (or hidden).</summary>
-        private static ActivateGameObjectEvent RevealEvent(Transform pendulum, bool shown)
+        /// <summary>A level event that reveals this pendulum's group, and the group, if it's currently shown (or hidden).</summary>
+        private static ActivateGameObjectEvent RevealEvent(Transform pendulum, bool shown, out GameObject group)
         {
+            group = null;
             if (Reveals == null) return null;
             foreach (var e in Object.FindObjectsByType<ActivateGameObjectEvent>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (!(Reveals.GetValue(e) is List<GameObject> list)) continue;
                 foreach (var g in list)
-                    if (g != null && g.activeSelf == shown && pendulum.IsChildOf(g.transform)) return e;
+                    if (g != null && g.activeSelf == shown && pendulum.IsChildOf(g.transform)) { group = g; return e; }
             }
             return null;
         }
@@ -197,7 +223,9 @@ namespace GTWPracticeMod
             return i < 0 ? path : path.Substring(0, i);
         }
 
-        /// <summary>The scene and the names down to the object; siblings sharing a name are numbered.</summary>
+        private static readonly List<GameObject> Roots = new List<GameObject>();
+
+        /// <summary>The scene and the names down to the object; siblings (or scene roots) sharing a name are numbered.</summary>
         private static string PathOf(Transform t)
         {
             string path = "";
@@ -207,6 +235,15 @@ namespace GTWPracticeMod
                 if (x.parent != null)
                     for (int i = 0; i < x.GetSiblingIndex(); i++)
                         if (x.parent.GetChild(i).name == x.name) same++;
+                if (x.parent == null)
+                {
+                    x.gameObject.scene.GetRootGameObjects(Roots);
+                    foreach (var root in Roots)
+                    {
+                        if (root == x.gameObject) break;
+                        if (root.name == x.name) same++;
+                    }
+                }
                 path = "/" + x.name + (same > 0 ? "#" + same : "") + path;
             }
             return t.gameObject.scene.name + path;
