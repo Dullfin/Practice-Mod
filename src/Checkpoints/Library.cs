@@ -77,7 +77,7 @@ namespace GTWPracticeMod.Checkpoints
         public Motion VelocityMode, SpinMode;
         public V3 CustomVelocity, CustomSpin;
 
-        /// <summary>Where each pendulum nearby was in its swing. Null when there were none (or it's an older checkpoint).</summary>
+        /// <summary>Which pendulums nearby were visible, and where each was in its swing. Null for an older checkpoint.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public List<PendulumState> Pendulums;
 
@@ -176,11 +176,12 @@ namespace GTWPracticeMod.Checkpoints
         }
     }
 
-    /// <summary>One pendulum's place in its swing.</summary>
+    /// <summary>One visible pendulum and its place in its swing, or just a level section that was loaded.</summary>
     public sealed class PendulumState
     {
-        public string Path;  // the level section and the object in it
-        public float Phase;  // 0 to 1 through its loop
+        public string Path;   // the level section and the object in it, or the section alone
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? Phase;  // 0 to 1 through its loop; null when it wasn't swinging
     }
 
     /// <summary>The player at one moment, as a checkpoint saves it, and the pendulums around them.</summary>

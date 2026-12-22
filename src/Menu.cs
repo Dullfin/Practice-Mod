@@ -1099,7 +1099,7 @@ namespace GTWPracticeMod
                 Btn("Update position only", _mini, () =>
                 {
                     if (!CheckpointStore.Capture(out var s, out var err)) { Toast.Error(err); return; }
-                    n.Position = s.Position; _edits.Clear(); CheckpointStore.Save(); Toast.Show("Moved " + n.Name);
+                    n.Position = s.Position; n.Pendulums = s.Pendulums; _edits.Clear(); CheckpointStore.Save(); Toast.Show("Moved " + n.Name);
                 });
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -1132,7 +1132,7 @@ namespace GTWPracticeMod
             ToggleRow("Freeze after teleport", "Hold still where you land until you move or grab", n.Freeze, freeze, t => { n.Freeze = t; CheckpointStore.Save(); });
             ToggleRow("Restore camera view", "Turn the camera to the saved view", n.SnapCamera, snap, t => { n.SnapCamera = t; CheckpointStore.Save(); });
             ToggleRow("Restore pendulum swings", "Put pendulums back where they were in their swing", n.RestorePendulums, pendulums, t => { n.RestorePendulums = t; CheckpointStore.Save(); });
-            if (!n.IsFolder && n.Pendulums == null) GUILayout.Label("No pendulums were saved with this checkpoint", Theme.Hint);
+            if (!n.IsFolder && n.Pendulums == null) GUILayout.Label("Saved without pendulums: update it to add them", Theme.Hint);
             if (!n.IsFolder) { SegmentEditor(n); GUILayout.Space(8); }
 
             if (n == Lib.Root) return;

@@ -7,6 +7,7 @@ using Isto.GTW.LevelFeatures;
 using Isto.GTW.LevelFeatures.LevelEvents;
 using Isto.GTW.Player;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace GTWPracticeMod
@@ -21,7 +22,11 @@ namespace GTWPracticeMod
         // held still at the saved place until the player can move, with the speed each had before
         private static readonly List<(Animator animator, float speed)> Held = new List<(Animator, float)>();
 
-        /// <summary>Every pendulum swinging in the loaded level right now, or null when there are none.</summary>
+        /// <summary>
+        /// What the loaded level looks like right now: an entry for each loaded section, so one with nothing showing is
+        /// still known about, and one for each visible animator, with its place in the loop if it's swinging. Null only
+        /// when it couldn't be read.
+        /// </summary>
         public static List<PendulumState> Capture()
         {
             // a checkpoint without its pendulums is better than no checkpoint
@@ -31,12 +36,17 @@ namespace GTWPracticeMod
 
         private static List<PendulumState> Read()
         {
-            List<PendulumState> list = null;
+            var list = new List<PendulumState>();
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (scene.isLoaded) list.Add(new PendulumState { Path = scene.name });
+            }
             foreach (var a in Find(includeHidden: false))
             {
-                if (!Swinging(a, out var info)) continue;
-                list ??= new List<PendulumState>();
-                list.Add(new PendulumState { Path = PathOf(a.transform), Phase = Mathf.Repeat(info.normalizedTime, 1f) });
+                var state = new PendulumState { Path = PathOf(a.transform) };
+                if (Swinging(a, out var info)) state.Phase = Mathf.Repeat(info.normalizedTime, 1f);
+                list.Add(state);
             }
             return list;
         }
@@ -57,33 +67,48 @@ namespace GTWPracticeMod
 
         private static void Restore(List<PendulumState> saved)
         {
-            var phases = new Dictionary<string, float>();
+            // everything that was visible, with its phase if it was swinging
+            var visible = new Dictionary<string, float?>();
             var scenes = new HashSet<string>();
+            int swinging = 0;
             foreach (var s in saved)
             {
-                if (s?.Path == null || !Num.Finite(s.Phase)) continue;
-                phases[s.Path] = Mathf.Repeat(s.Phase, 1f);
-                scenes.Add(SceneOf(s.Path));
+                if (s?.Path == null || (s.Phase is float f && !Num.Finite(f))) continue;
+                string scene = SceneOf(s.Path);
+                scenes.Add(scene);
+                if (scene == s.Path) continue; // the section itself
+                visible[s.Path] = s.Phase;
+                if (s.Phase != null) swinging++;
             }
 
-            int restored = 0, hidden = 0;
+            var animators = new List<(Animator animator, string path)>();
             foreach (var a in Find(includeHidden: true))
             {
                 string path = PathOf(a.transform);
-                if (!scenes.Contains(SceneOf(path))) continue;
-                bool known = phases.TryGetValue(path, out float phase);
-                if (known && !a.gameObject.activeInHierarchy) Show(a.transform);
-                else if (!known && a.gameObject.activeInHierarchy && Hide(a.transform)) hidden++;
+                if (scenes.Contains(SceneOf(path))) animators.Add((a, path));
+            }
+
+            // Show and hide everything before setting any phase: one event can switch several pendulums, some on and
+            // some off. Hiding goes first, as undoing an event may bring back what it had swapped out.
+            int restored = 0, hidden = 0;
+            foreach (var (a, path) in animators)
+                if (!visible.ContainsKey(path) && a.gameObject.activeInHierarchy && Hide(a.transform)) hidden++;
+            foreach (var (a, path) in animators)
+                if (visible.ContainsKey(path) && !a.gameObject.activeInHierarchy) Show(a.transform);
+
+            foreach (var (a, path) in animators)
+            {
                 if (!a.isActiveAndEnabled) continue;
                 a.Update(0f); // one that was only just shown has no state until it has been updated
                 if (!Swinging(a, out var info)) continue;
-                // one that wasn't saved and can't be hidden starts its loop over, so every attempt is at least the same
-                SetPhase(a, info.fullPathHash, known ? phase : 0f);
+                // one with no saved phase starts its loop over, so every attempt is at least the same
+                visible.TryGetValue(path, out float? phase);
+                SetPhase(a, info.fullPathHash, phase is float p ? Mathf.Repeat(p, 1f) : 0f);
                 Held.Add((a, a.speed));
                 a.speed = 0f;
-                if (known) restored++;
+                if (phase != null) restored++;
             }
-            Plugin.Log.LogInfo($"Pendulums: restored {restored} of {phases.Count} saved, hid {hidden} group(s) not reached yet.");
+            Plugin.Log.LogInfo($"Pendulums: restored {restored} of {swinging} saved, hid {hidden} group(s) not reached yet.");
         }
 
         /// <summary>Lets the held pendulums swing on from where they are.</summary>
