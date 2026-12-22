@@ -17,8 +17,9 @@ Released under the GPL-3.0, like the original.
   - The editor changes a checkpoint's name, position, player rotation and camera view.
   - It can update a checkpoint to where you are now, or update its position only.
   - It sets the speed and spin you get after teleporting: as saved, stopped, kept, or custom.
-  - Freeze after teleport and camera restore can be set per folder or per checkpoint.
+  - Freeze after teleport, camera restore and pendulum restore can be set per folder or per checkpoint.
   - Teleports restore the saved spin straight away.
+  - Pendulums go back to where they were in their swing when you saved, and wait for you during the freeze. Rows that hadn't appeared yet are hidden again until you reach them. Checkpoints saved before this was added need updating once.
   - Drag checkpoints by their name to reorder them, or drop them on a folder (or a folder in the path) to move them.
   - Export a checkpoint or a folder (with its segment times and ghosts) to a `.practice` file, and import other people's files from the Share panel.
 - **Segment practice:** give a checkpoint an end zone. Teleporting to it times an attempt in game time until you reach the end, then sends you back for the next go.
