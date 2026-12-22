@@ -6,6 +6,7 @@ using System.Reflection;
 using GTWPracticeMod.Checkpoints;
 using GTWPracticeMod.UI;
 using UnityEngine;
+using Motion = GTWPracticeMod.Checkpoints.Motion;
 
 namespace GTWPracticeMod
 {
@@ -991,6 +992,7 @@ namespace GTWPracticeMod
             {
                 GUILayout.Space(4);
                 SwitchRow("Restore camera view", null, s.SnapCameraAfterTeleport, v => { s.SnapCameraAfterTeleport = v; Store.Mark(); });
+                SwitchRow("Restore pendulum swings", null, s.RestorePendulumsAfterTeleport, v => { s.RestorePendulumsAfterTeleport = v; Store.Mark(); });
                 SwitchRow("Close the menu after teleporting", null, s.CloseMenuAfterTeleport, v => { s.CloseMenuAfterTeleport = v; Store.Mark(); });
             }
             GUILayout.Space(8);
@@ -1126,9 +1128,11 @@ namespace GTWPracticeMod
             }
             else Section(n == Lib.Root ? "EVERY CHECKPOINT" : "CHECKPOINTS IN THIS FOLDER");
 
-            CheckpointStore.Inherited(n, out bool freeze, out bool snap);
+            CheckpointStore.Inherited(n, out bool freeze, out bool snap, out bool pendulums);
             ToggleRow("Freeze after teleport", "Hold still where you land until you move or grab", n.Freeze, freeze, t => { n.Freeze = t; CheckpointStore.Save(); });
             ToggleRow("Restore camera view", "Turn the camera to the saved view", n.SnapCamera, snap, t => { n.SnapCamera = t; CheckpointStore.Save(); });
+            ToggleRow("Restore pendulum swings", "Put pendulums back where they were in their swing", n.RestorePendulums, pendulums, t => { n.RestorePendulums = t; CheckpointStore.Save(); });
+            if (!n.IsFolder && n.Pendulums == null) GUILayout.Label("No pendulums were saved with this checkpoint", Theme.Hint);
             if (!n.IsFolder) { SegmentEditor(n); GUILayout.Space(8); }
 
             if (n == Lib.Root) return;

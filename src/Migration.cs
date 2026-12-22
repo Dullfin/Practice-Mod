@@ -8,6 +8,7 @@ using GTWPracticeMod.Checkpoints;
 using GTWPracticeMod.UI;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using Motion = GTWPracticeMod.Checkpoints.Motion;
 
 namespace GTWPracticeMod
 {
