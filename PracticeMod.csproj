@@ -9,6 +9,8 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- keeps the folder it was built in (and so the Windows user name) out of the DLL -->
+    <PathMap>$(MSBuildProjectDirectory)=/PracticeMod</PathMap>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GameDir Condition="'$(GameDir)' == ''">$(GTW_GAME_DIR)</GameDir>
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\Get To Work</GameDir>
