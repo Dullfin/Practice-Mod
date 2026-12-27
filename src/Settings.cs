@@ -131,6 +131,7 @@ namespace GTWPracticeMod
         // teleporting
         public bool FreezeAfterTeleport = true;
         public bool SnapCameraAfterTeleport = true;
+        public bool RestorePendulumsAfterTeleport = true;
         public bool CloseMenuAfterTeleport = true;
         public string SelectedCheckpoint;
 

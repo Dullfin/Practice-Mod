@@ -63,7 +63,7 @@ namespace GTWPracticeMod.Checkpoints
         public string Kind = CheckpointKind;
         public string Id;
         public string Name;
-        public Toggle Freeze, SnapCamera;
+        public Toggle Freeze, SnapCamera, RestorePendulums;
 
         // folders
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -76,6 +76,10 @@ namespace GTWPracticeMod.Checkpoints
         public V3 Velocity, Spin;
         public Motion VelocityMode, SpinMode;
         public V3 CustomVelocity, CustomSpin;
+
+        /// <summary>Which pendulums nearby were visible, and where each was in its swing. Null for an older checkpoint.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public List<PendulumState> Pendulums;
 
         /// <summary>Segment practice: an end zone to reach from here, and the times so far. Null when there's none.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -104,7 +108,7 @@ namespace GTWPracticeMod.Checkpoints
 
         public static string NewId() => Guid.NewGuid().ToString("N");
 
-        public State GetState() => new State { Position = Position, PlayerRotation = PlayerRotation, CameraRotation = CameraRotation, Velocity = Velocity, Spin = Spin };
+        public State GetState() => new State { Position = Position, PlayerRotation = PlayerRotation, CameraRotation = CameraRotation, Velocity = Velocity, Spin = Spin, Pendulums = Pendulums };
 
         public void SetState(State s)
         {
@@ -113,6 +117,7 @@ namespace GTWPracticeMod.Checkpoints
             CameraRotation = s.CameraRotation;
             Velocity = s.Velocity;
             Spin = s.Spin;
+            Pendulums = s.Pendulums;
         }
 
         public Node Copy()
@@ -120,6 +125,7 @@ namespace GTWPracticeMod.Checkpoints
             var n = (Node)MemberwiseClone();
             n.Children = Children?.ToList();
             n.Segment = Segment?.Copy();
+            n.Pendulums = Pendulums?.ToList();
             return n;
         }
     }
@@ -170,11 +176,20 @@ namespace GTWPracticeMod.Checkpoints
         }
     }
 
-    /// <summary>The player at one moment, as a checkpoint saves it.</summary>
+    /// <summary>One visible pendulum and its place in its swing, or just a level section that was loaded.</summary>
+    public sealed class PendulumState
+    {
+        public string Path;   // the level section and the object in it, or the section alone
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? Phase;  // 0 to 1 through its loop; null when it wasn't swinging
+    }
+
+    /// <summary>The player at one moment, as a checkpoint saves it, and the pendulums around them.</summary>
     public sealed class State
     {
         public V3 Position, Velocity, Spin;
         public Q4 PlayerRotation = Q4.Identity, CameraRotation = Q4.Identity;
+        public List<PendulumState> Pendulums;
 
         public bool Valid => Position.Finite && Velocity.Finite && Spin.Finite && PlayerRotation.Valid && CameraRotation.Valid;
     }
