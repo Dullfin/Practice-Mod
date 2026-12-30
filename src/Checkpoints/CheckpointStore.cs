@@ -155,14 +155,14 @@ namespace GTWPracticeMod.Checkpoints
             if (p.IsRagdollState) { error = "Get out of ragdoll first."; return false; }
             var aim = p.PlayerVirtualCameraController?.AimTarget;
             if (aim == null) { error = "The camera isn't ready."; return false; }
-            var body = p.Rigidbody;
+            Teleporter.Motion(p, out var velocity, out var spin); // not the body's: it's still while frozen after a teleport
             state = new State
             {
                 Position = new V3(p.PlayerTransform.position),
                 PlayerRotation = new Q4(p.PlayerTransform.rotation),
                 CameraRotation = new Q4(aim.rotation),
-                Velocity = new V3(body.linearVelocity),
-                Spin = new V3(body.angularVelocity),
+                Velocity = new V3(velocity),
+                Spin = new V3(spin),
             };
             if (state.Valid) return true;
             error = "The player's position or rotation is invalid.";
@@ -211,8 +211,9 @@ namespace GTWPracticeMod.Checkpoints
         {
             n ??= Selected;
             if (n == null) { Toast.Error("No checkpoint selected."); return false; }
-            var body = GameHooks.Player != null ? GameHooks.Player.Rigidbody : null;
-            if (body == null) { Toast.Error("The player isn't ready."); return false; }
+            var p = GameHooks.Player;
+            if (p == null || p.Rigidbody == null) { Toast.Error("The player isn't ready."); return false; }
+            Teleporter.Motion(p, out var velocity, out var spin);
             Resolve(n, out bool freeze, out bool snap);
             var request = new TeleportRequest
             {
@@ -220,8 +221,8 @@ namespace GTWPracticeMod.Checkpoints
                 Position = n.Position.Unity,
                 PlayerRotation = n.PlayerRotation.Unity,
                 CameraRotation = snap ? n.CameraRotation.Unity : (Quaternion?)null,
-                Velocity = Pick(n.VelocityMode, n.Velocity, body.linearVelocity, n.CustomVelocity),
-                Spin = Pick(n.SpinMode, n.Spin, body.angularVelocity, n.CustomSpin),
+                Velocity = Pick(n.VelocityMode, n.Velocity, velocity, n.CustomVelocity),
+                Spin = Pick(n.SpinMode, n.Spin, spin, n.CustomSpin),
                 Freeze = freeze,
             };
             Select(n);
