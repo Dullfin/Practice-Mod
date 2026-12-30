@@ -45,6 +45,29 @@ namespace GTWPracticeMod
         public static bool Loading => _phase == Phase.Loading;
         public static bool Holding => _phase == Phase.Holding;
 
+        /// <summary>
+        /// The player's velocity and spin. Until a teleport is over the body has none, so it's what the teleport will
+        /// give them when they can move.
+        /// </summary>
+        public static void Motion(PlayerController p, out Vector3 velocity, out Vector3 spin)
+        {
+            if (_phase != Phase.None && p == _player)
+            {
+                velocity = _request.Velocity;
+                spin = _request.Spin;
+            }
+            else if (_settlePending && p == _settlePlayer)
+            {
+                velocity = _settleVelocity;
+                spin = _settleSpin;
+            }
+            else
+            {
+                velocity = p.Rigidbody.linearVelocity;
+                spin = p.Rigidbody.angularVelocity;
+            }
+        }
+
         public static bool Begin(TeleportRequest request)
         {
             var p = GameHooks.Player;
